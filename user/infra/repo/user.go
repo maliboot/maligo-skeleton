@@ -6,6 +6,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
+
+	godb "go.laravel.com/db"
 
 	maliErr "github.com/maliboot/maligo/error"
 	maliRepo "github.com/maliboot/maligo/repo"
@@ -26,7 +29,7 @@ func NewUser() *User {
 	return &User{}
 }
 
-// Create 把聚合落库并回填自增主键。
+// Create 把聚合落库并回填自增主键与创建时间。
 func (r *User) Create(ctx context.Context, u *domain.User) error {
 	doUser := db.User{
 		Account:      u.Account,
@@ -38,7 +41,13 @@ func (r *User) Create(ctx context.Context, u *domain.User) error {
 		return err
 	}
 	u.ID = doUser.ID
+	u.CreatedAt = doUser.CreatedAt
 	return nil
+}
+
+// UpdateLastLoginAt 记录一次成功登录的时间。
+func (r *User) UpdateLastLoginAt(ctx context.Context, id int64, at time.Time) error {
+	return r.AbstractRepository.Update(ctx, id, godb.Values{"last_login_at": at})
 }
 
 // FindByAccount 按账号查聚合（登录校验用）；未找到返回 *db.NotFoundError。
@@ -99,6 +108,7 @@ func toDomain(u *db.User) *domain.User {
 		u.PasswordHash,
 		u.Nickname,
 		u.Status == db.StatusActive,
+		u.CreatedAt,
 		u.LastLoginAt,
 	)
 }

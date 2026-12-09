@@ -16,17 +16,22 @@ import (
 // Services 聚合各上下文的应用服务，供 handler 通过 From 获取。
 type Services struct {
 	UserService *app.UserService
+	Token       *util.Token
 }
 
 // New 装配服务：infra（repo/util）→ app。返回值为值类型，
 // laravel.BuildServices 会取其指针注册，供 ServicesOf[*Services] 取出。
-func New(_ *config.Env, _ *laravel.App) Services {
+// JWT 密钥从配置读（JWT_SECRET），缺省回退到演示密钥；签发与鉴权中间件
+// 共用同一个 Token 实例。
+func New(env *config.Env, _ *laravel.App) Services {
+	token := util.NewToken(env.String("JWT_SECRET", util.Secret))
 	return Services{
 		UserService: app.NewUserService(
 			repo.NewUser(),
 			util.DefaultPassword(),
-			util.DefaultToken(),
+			token,
 		),
+		Token: token,
 	}
 }
 

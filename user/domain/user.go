@@ -16,6 +16,7 @@ type User struct {
 	PasswordHash string
 	Nickname     string
 	Active       bool
+	CreatedAt    time.Time
 	LastLoginAt  *time.Time
 }
 
@@ -38,13 +39,14 @@ func NewUser(account, passwordHash, nickname string) (*User, error) {
 }
 
 // RestoreUser 由持久化数据恢复聚合，不做业务校验。
-func RestoreUser(id int64, account, passwordHash, nickname string, active bool, lastLoginAt *time.Time) *User {
+func RestoreUser(id int64, account, passwordHash, nickname string, active bool, createdAt time.Time, lastLoginAt *time.Time) *User {
 	return &User{
 		ID:           id,
 		Account:      account,
 		PasswordHash: passwordHash,
 		Nickname:     nickname,
 		Active:       active,
+		CreatedAt:    createdAt,
 		LastLoginAt:  lastLoginAt,
 	}
 }

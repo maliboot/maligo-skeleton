@@ -9,6 +9,7 @@ import (
 	maliErr "github.com/maliboot/maligo/error"
 
 	"github.com/maliboot/maligo-skeleton/user/client"
+	"github.com/maliboot/maligo-skeleton/user/client/enum"
 	"github.com/maliboot/maligo-skeleton/user/client/req"
 	"github.com/maliboot/maligo-skeleton/user/client/resp"
 	"github.com/maliboot/maligo-skeleton/user/domain"
@@ -55,7 +56,7 @@ func (s *UserService) Register(ctx context.Context, q *req.RegisterReq) (*resp.U
 		return nil, err
 	}
 
-	return s.users.FindByID(ctx, u.ID)
+	return toUserResp(u), nil
 }
 
 // Login 密码登录：校验账密 → 签发 JWT。
@@ -76,12 +77,15 @@ func (s *UserService) Login(ctx context.Context, q *req.LoginReq) (*resp.LoginRe
 		return nil, maliErr.New(maliErr.CodeUserLoginFailed)
 	}
 
-	token, expire, err := s.tokens.Issue(u.ID, tokenTTL)
-	if err != nil {
+	now := time.Now()
+	if err := u.MarkLoggedIn(now); err != nil {
+		return nil, err
+	}
+	if err := s.users.UpdateLastLoginAt(ctx, u.ID, now); err != nil {
 		return nil, err
 	}
 
-	userResp, err := s.users.FindByID(ctx, u.ID)
+	token, expire, err := s.tokens.Issue(u.ID, tokenTTL)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +93,7 @@ func (s *UserService) Login(ctx context.Context, q *req.LoginReq) (*resp.LoginRe
 	return &resp.LoginResp{
 		Token:  token,
 		Expire: expire,
-		User:   userResp,
+		User:   toUserResp(u),
 	}, nil
 }
 
@@ -105,4 +109,16 @@ func (s *UserService) Me(ctx context.Context, userID int64) (*resp.UserResp, err
 // FindByID 实现 client/api.UserService 跨上下文契约。
 func (s *UserService) FindByID(ctx context.Context, id int64) (*resp.UserResp, error) {
 	return s.Me(ctx, id)
+}
+
+// toUserResp 把领域聚合映射为用户视图。Register/Login 落库或查询后
+// 直接由聚合构造视图，省去再次按 ID 查询。
+func toUserResp(u *domain.User) *resp.UserResp {
+	return &resp.UserResp{
+		ID:        u.ID,
+		Account:   u.Account,
+		Nickname:  u.Nickname,
+		Status:    enum.FromActive(u.Active),
+		CreatedAt: u.CreatedAt,
+	}
 }

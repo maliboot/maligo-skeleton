@@ -11,7 +11,7 @@ import (
 	maliErr "github.com/maliboot/maligo/error"
 	"github.com/maliboot/maligo/response"
 
-	"github.com/maliboot/maligo-skeleton/user/infra/util"
+	"github.com/maliboot/maligo-skeleton/services"
 )
 
 // identityKey 是身份载荷在 request context 中的键。
@@ -23,15 +23,13 @@ type Identity struct {
 }
 
 // auth 是 JWT Bearer 中间件实现。
-type auth struct {
-	tokens *util.Token
-}
+type auth struct{}
 
 // Auth 返回 JWT Bearer 中间件（web.Middleware）：校验 Authorization: Bearer
 // <token>，通过后把身份载荷写入 request context 并放行，否则直接返回统一错误
 // 响应。注解里用 user/adapter/http.Auth 引用（生成器会调用 Auth()）。
 func Auth() web.Middleware {
-	return &auth{tokens: util.DefaultToken()}
+	return &auth{}
 }
 
 // Handle 实现 web.Middleware。
@@ -43,13 +41,14 @@ func (a *auth) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(WithIdentity(r, id))
 }
 
-// identity 从请求里解析并校验 Bearer token。
+// identity 从请求里解析并校验 Bearer token。签发与鉴权共用同一个 Token
+// 实例（由组合根装配进 services，避免构造时各取一个默认实例）。
 func (a *auth) identity(r *web.Request) (*Identity, error) {
 	tokenStr, err := BearerToken(r)
 	if err != nil {
 		return nil, err
 	}
-	claims, err := a.tokens.Parse(tokenStr)
+	claims, err := services.From(r).Token.Parse(tokenStr)
 	if err != nil {
 		return nil, err
 	}
