@@ -1,0 +1,88 @@
+# maligo-skeleton 后端架构速查（AI 专用）
+
+> 本文件是 `README.md` 的精简索引：先在这里拿「改代码前必须知道的约束」，再按链接跳 `README.md` 对应章节。
+> `README.md` 是唯一规范来源；两者冲突时以 `README.md` 为准。
+
+## 1. 项目画像
+
+- 语言/版本：Go 1.27，module `github.com/maliboot/maligo-skeleton`
+- 框架：`maligo`（`github.com/maliboot/maligo`，本地开发 `replace => ../maligo`），底层 Laravel Go（`go.laravel.com`）
+- 架构：简化 COLA 四层单 Module —— `adapter` / `app` / `domain` / `infra` + `client`
+- 组织：一个 Bounded Context 一个 `<ctx>/`，当前示例 `user/`
+- 技术栈：Laravel Go（net/http、model、validation、hash、pagination、db）+ golang-jwt + maligo（错误码、响应、Req/Resp、do/repo、注解路由）
+- 依赖方向：`adapter → app → infra`（无 Gateway 接口代理）；`domain` 极简纯规则；组合根 = `bootstrap/app.go` + `services/services.go`
+
+## 2. 目录速查
+
+### maligo 框架模块（依赖，不写业务）
+
+| 模块 | 作用 |
+| --- | --- |
+| `error` | `AppError{Code,Msg}` + 5 位错误码 + 码↔msg 注册 |
+| `response` | `Resp{Code,Msg,Data}` + `Ok`/`Fail` |
+| `pagination` | `PageResp[T]`（list/total/pageIndex/pageSize） |
+| `req` / `resp` | 入参/出参基类 |
+| `do` / `repo` | 数据对象 + 仓储（`AbstractRepository`） |
+| `route` | `maligo:route:generate` 注解路由生成器 |
+| `monitor` / `mask` / `emqx` | OS 监控 / 脱敏 / MQTT（Laravel Go 无替代） |
+
+### user 上下文（示例）
+
+| 路径 | 放什么 |
+| --- | --- |
+| `bootstrap/app.go` | 组合根：`Options()` 路由/DB/BuildServices + 注册 maligo 命令 |
+| `services/services.go` | `Services` 结构 + `New()`：手工装配 repo→app |
+| `routes/api.go` | 手写路由；`routes/generated.go` 由注解生成 |
+| `user/adapter/http/user.go` | HTTP 入口：绑 Req → 校验 → app → 回 Resp |
+| `user/adapter/http/jwt.go` | JWT Bearer 中间件 + 身份载荷 |
+| `user/adapter/http/route.go` | `#[Controller]`/`#[RequestMapping]` 注解（供 route:generate 扫） |
+| `user/app/user.go` | `UserService`：Register / Login / Me |
+| `user/domain/user.go` | 极简聚合：纯规则（NormalizeEmail/CanLogin），无 Gateway 接口 |
+| `user/infra/repo/user.go` | 该 DO 唯一仓储：写走 domain.User，读直出 resp |
+| `user/infra/do/db/user.go` | 表结构 DO（嵌 maligo `do.DataObject`） |
+| `user/infra/util/password.go` `token.go` | hash（bcrypt）/ JWT 签发 |
+| `user/infra/migration/` `seeder/` | 建表 + 种子「张三」 |
+| `user/client/` | 契约：`api/` `req/` `resp/` `enum/` `error.go` |
+
+## 3. 硬约束（违反即返工）
+
+| 约束 | 具体要求 |
+| --- | --- |
+| 依赖方向 | `adapter → app → infra`；`domain` 不 import 外层；`app` 直接依赖 `infra`（不做接口代理）；`internal` 不 import 装配层 |
+| 命名 | `req`/`resp`（**不出现** dto/vo）；目录单数（`repo`/`do`/`migration`/`seeder`）；一文件一核心 struct |
+| 响应 | 统一 `{code,msg,data}`，成功 `code=0`；HTTP 恒 200，仅服务器异常 `10005` 返回 500 |
+| 错误码 | 5 位 int，模块前缀（`10`=common、`11`=user）；扩展只在 `client/error.go` 的 `init()` 注册 |
+| 路由 | RPC 动作风格：`/api/<ctx>/<动作>`，去 `v1`，仅 GET/POST，id 走 body/query；注解路由用 `#[Controller]`/`#[RequestMapping]` |
+| 数据访问 | 一个 DO 一个 repo；写走聚合、读直出 resp；软删除（`deleted_at`） |
+| 校验 | Laravel Go 声明式 `Rules()`（req 上定义），handler 一行 `r.Validate[Req]()` |
+| 认证 | golang-jwt 自签 Bearer；注解 `auth`/`middlewares` 挂中间件 |
+| ctx 风格 | 跨层方法首参 `context.Context` 透传 |
+
+## 4. 常见任务落点
+
+| 要做的事 | 改哪里 |
+| --- | --- |
+| 加一个接口 | `adapter/http`（handler + route.go 注解）→ `app` → `client/req`、`client/resp` → `infra/repo` |
+| 加一个字段 | `infra/do/db` → `client/resp`（或 `client/req`） |
+| 加一个错误码 | `client/error.go` 的 `init()` 注册 |
+| 加一个查询 | 同一 repo 加读方法（直出 resp） |
+| 加一个用例 | `app/user.go` 加方法 → `client/req`、`client/resp` → `adapter/http` 加入口 |
+
+## 5. 校验命令
+
+```bash
+cd maligo-skeleton
+gofmt -l .                            # 必须无输出
+go build ./...
+go test ./...
+go run . maligo:route:generate --force # 改过注解后必跑
+```
+
+## 6. 反模式（出现即回退）
+
+1. adapter 写业务判断、拼展示文案、自造 req/resp 结构。
+2. app 里重建 domain Gateway 接口代理到 infra。
+3. 把 DO 直接返回给 adapter。
+4. 手写 RESTful 资源路径、`v1` 前缀、PUT/DELETE。
+5. 用 `dto`/`vo` 命名、复数目录名、6 位错误码、`code=200` 表示成功。
+6. 为查询再建一个 query repo，或给同一 DO 建第二个 repo。
