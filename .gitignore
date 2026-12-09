@@ -1,0 +1,8 @@
+# 本地环境与运行时数据
+.env
+database/
+*.sqlite
+*.sqlite3
+
+# 构建产物
+/bin/
