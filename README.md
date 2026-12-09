@@ -300,4 +300,3 @@ maligo（`github.com/maliboot/maligo`）是独立框架库，模块清单：
 
 - Laravel Go：https://laravel.com/go/docs
 - maligo 框架：`github.com/maliboot/maligo`
-- 约定参考（OpenEBot）：`../easybot-cloud/OpenEBot/api/AGENTS.md`
