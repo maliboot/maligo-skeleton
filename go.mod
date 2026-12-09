@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/golang-jwt/jwt/v5 v5.4.0
-	github.com/maliboot/maligo v0.0.0
+	github.com/maliboot/maligo v0.1.0
 	go.laravel.com v0.3.0
 )
 
@@ -48,5 +48,3 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.62.0 // indirect
 )
-
-replace github.com/maliboot/maligo => ../maligo
