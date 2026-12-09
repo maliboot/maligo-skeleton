@@ -6,13 +6,12 @@
 - **核心原则：** 业务边界清晰、依赖方向明确、技术细节交给 Laravel Go
 
 > 本文件是架构规范唯一来源。AI 编码助手先读同目录 [llms.txt](llms.txt)（速查索引）。
-> 历史参考：基准框架 mago 的规范见 `../easybot-cloud/mago/demo/README.md`；本项目有明确定制，冲突时以本文件为准。
 
 ---
 
 ## 1. 架构总览
 
-maligo 是在 mago/EasyGo 基础上做的一次「减法 + 换底」：
+maligo 做了一次「减法 + 换底」：
 
 - **减法**：去掉 DDD 的重量级仪式 —— domain Gateway 接口代理、Cmd/Qry 读写分离、Entity、wire DI、dto/vo 命名。
 - **换底**：底层 hertz/gorm/queuex 换成 **Laravel Go**（`go.laravel.com`）的 net/http、model、validation、hash、pagination、queue、task、file storage、logging。
@@ -301,5 +300,4 @@ maligo（`github.com/maliboot/maligo`）是独立框架库，模块清单：
 
 - Laravel Go：https://laravel.com/go/docs
 - maligo 框架：`github.com/maliboot/maligo`
-- 历史参考（mago 规范）：`../easybot-cloud/mago/demo/README.md`
 - 约定参考（OpenEBot）：`../easybot-cloud/OpenEBot/api/AGENTS.md`
