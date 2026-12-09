@@ -20,7 +20,7 @@
 | --- | --- |
 | `error` | `AppError{Code,Msg}` + 5 位错误码 + 码↔msg 注册 |
 | `response` | `Resp{Code,Msg,Data}` + `Ok`/`Fail` |
-| `pagination` | `PageResp[T]`（list/total/pageIndex/pageSize） |
+| `pagination` | `PageResp[T]`（pageIndex/pageSize/totalCount/totalPage/items） |
 | `req` / `resp` | 入参/出参基类 |
 | `do` / `repo` | 数据对象 + 仓储（`AbstractRepository`） |
 | `route` | `maligo:route:generate` 注解路由生成器 |

@@ -186,7 +186,7 @@ route.Get("/api/user/get", http.Auth, (&http.UserController{}).Get)
 ```
 
 - **HTTP 恒为 200**，仅服务器异常 `10005` 返回 500。
-- 列表 `data = { list, total, pageIndex, pageSize }`（`pagination.PageResp[T]`）。
+- 列表 `data = { pageIndex, pageSize, totalCount, totalPage, items }`（`pagination.PageResp[T]`）。
 
 ### 错误码
 
