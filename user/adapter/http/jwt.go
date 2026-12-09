@@ -22,22 +22,20 @@ type Identity struct {
 	UserID int64 `json:"userId"`
 }
 
-// defaultTokens 与 services 共用同一密钥签发/解析。
-var defaultTokens = util.DefaultToken()
-
-// Auth 是 JWT Bearer 中间件：校验 Authorization: Bearer <token>，通过后把
-// 身份载荷写入 request context 并放行，否则直接返回统一错误响应。
-type Auth struct {
+// auth 是 JWT Bearer 中间件实现。
+type auth struct {
 	tokens *util.Token
 }
 
-// NewAuth 构造 JWT 中间件。
-func NewAuth() *Auth {
-	return &Auth{tokens: util.DefaultToken()}
+// Auth 返回 JWT Bearer 中间件（web.Middleware）：校验 Authorization: Bearer
+// <token>，通过后把身份载荷写入 request context 并放行，否则直接返回统一错误
+// 响应。注解里用 user/adapter/http.Auth 引用（生成器会调用 Auth()）。
+func Auth() web.Middleware {
+	return &auth{tokens: util.DefaultToken()}
 }
 
 // Handle 实现 web.Middleware。
-func (a *Auth) Handle(r *web.Request, next web.Next) *web.Response {
+func (a *auth) Handle(r *web.Request, next web.Next) *web.Response {
 	id, err := a.identity(r)
 	if err != nil {
 		return response.JSONError(err)
@@ -46,7 +44,7 @@ func (a *Auth) Handle(r *web.Request, next web.Next) *web.Response {
 }
 
 // identity 从请求里解析并校验 Bearer token。
-func (a *Auth) identity(r *web.Request) (*Identity, error) {
+func (a *auth) identity(r *web.Request) (*Identity, error) {
 	tokenStr, err := BearerToken(r)
 	if err != nil {
 		return nil, err
@@ -56,12 +54,6 @@ func (a *Auth) identity(r *web.Request) (*Identity, error) {
 		return nil, err
 	}
 	return &Identity{UserID: claims.UserID}, nil
-}
-
-// BearerIdentity 是包级便捷函数，等价于 NewAuth().identity(r)。
-// 注解生成的路由无法挂中间件，鉴权接口（get）在 handler 内调用它。
-func BearerIdentity(r *web.Request) (*Identity, error) {
-	return (&Auth{tokens: defaultTokens}).identity(r)
 }
 
 // BearerToken 从 Authorization 头提取 Bearer token。

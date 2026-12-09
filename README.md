@@ -30,14 +30,17 @@ go run . serve --port 8080
 ## 注解路由
 
 `user/adapter/http/route.go` 用 `#[Controller("/api/user")]` 与
-`#[RequestMapping("动作", "get|post")]` 标记控制器与动作，运行：
+`#[RequestMapping("动作", "get|post")]` 标记控制器与动作；`auth`（单个）/
+`middlewares`（逗号分隔多个）参数可挂中间件，引用形如
+`user/adapter/http.Auth`（自动 import + 调用 `Auth()`），运行：
 
 ```bash
 go run . maligo:route:generate --dir . --out routes/generated.go --force
 ```
 
-生成 `routes/generated.go` 中的路由注册（`route.Post/Get`）。命令在
-`bootstrap.Options.Commands` 中注册，由 `commands.All()` 提供。
+生成 `routes/generated.go` 中的路由注册（`route.Post/Get`，带中间件时追加
+`.Middleware(...)`）。命令在 `bootstrap.Options.Commands` 中注册，由
+`commands.All()` 提供。
 
 ## 目录结构（COLA 四层 + client）
 

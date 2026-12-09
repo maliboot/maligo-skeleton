@@ -16,9 +16,8 @@ import (
 
 // Options 返回 laravel 应用的装配选项。
 //
-// 注解 #[Controller("/api/user")] 已携带完整路径前缀，因此路由挂在
-// Routes.Bare（无额外前缀/中间件栈）上，避免与 Routes.API 默认的 /api
-// 前缀叠加。
+// 控制器注解已携带完整路径前缀，因此路由挂在 Routes.Bare（无额外前缀/
+// 中间件栈）上，避免与 Routes.API 默认的 /api 前缀叠加。
 func Options() laravel.Options {
 	return laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver},

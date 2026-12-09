@@ -17,8 +17,9 @@
   账号不存在/密码错误统一 `11001 用户或密码错误`（防枚举）。
 - **查当前用户 `GET /api/user/get`**：JWT 鉴权 → `app.UserService.Me` → `repo.FindByID`
   → `resp.UserResp`。鉴权在 `adapter/http/jwt.go`：`BearerToken` 提取 + `util.Token.Parse`
-  校验（非法 `11002` / 过期 `11003` / 缺 token `11004`），提供 `web.Middleware`（`Auth`）
-  与身份载荷 `Identity`。注解生成的路由无法挂中间件，`get` 在 handler 内调用 `BearerIdentity`。
+  校验（非法 `11002` / 过期 `11003` / 缺 token `11004`），提供 `web.Middleware`（`Auth()`）
+  与身份载荷 `Identity`。鉴权挂在注解 `auth: "user/adapter/http.Auth"` 上，由
+  `maligo:route:generate` 生成 `.Middleware(http.Auth())`，`get` handler 只从 context 读身份。
 
 响应统一 `{code,msg,data}`，成功 `code=0`；HTTP 恒 200，仅 `10005` 500。
 
@@ -43,7 +44,9 @@ type UserController struct{}
 
 // #[RequestMapping("register", "post")]
 func (c *UserController) Register(r *web.Request) *web.Response { return c.register(r) }
-// ... login / get 同理
+// ... login 同理
+// #[RequestMapping(path: "get", methods: "get", auth: "user/adapter/http.Auth")]
+func (c *UserController) Get(r *web.Request) *web.Response { return c.get(r) }
 ```
 
 `commands/commands.go` 注册 `&route.Generate{}`，运行：
@@ -57,16 +60,19 @@ go run . maligo:route:generate --dir . --out routes/generated.go --force
 ```go
 route.Post("/api/user/register", (&http.UserController{}).Register)
 route.Post("/api/user/login",   (&http.UserController{}).Login)
-route.Get("/api/user/get",      (&http.UserController{}).Get)
+route.Get("/api/user/get",      (&http.UserController{}).Get).Middleware(http.Auth())
 ```
 
 `bootstrap.Options` 把该入口挂在 `Routes.Bare`（注解已含完整 `/api` 前缀，
 避免与 `Routes.API` 默认 `/api` 前缀叠加）。
 
-## 发现的问题（maligo 待修）
+## 修复的问题（maligo）
 
 maligo `route/tmpl.go` 生成文件的函数注释里含字面量 `#[Controller]/#[RequestMapping]`，
 mbast 扫描器会把这些注释再解析为注解，导致**二次 `--force` 重新生成时**把 `routes`
 包自身当成有 `#[Controller]` 的节点，输出 `import "…/routes"` 自引用（import cycle）。
-本次从无 `#[…]` 的干净桩重新生成得到正确结果；修复建议：模板注释里改用不含
-`#[…]` 字面量的措辞，或让扫描器跳过 `generated.go`。
+已修复：模板注释改用不含 `#[…]` 的措辞，同时扫描器跳过 `generated.go` / `*_gen.go`；
+生成结果经 `go/format` 规范化，多次 `--force` 字节级一致。顺带修掉了本仓库
+`bootstrap/app.go` 注释里同类字面量（否则 `routes` ↔ `bootstrap` 互相 import 成环）。
+注解已支持 `auth`（单个中间件引用）与 `middlewares`（逗号分隔多个）参数，生成
+`.Middleware(...)` 挂载。

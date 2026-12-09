@@ -7,10 +7,10 @@ import (
 	"go.laravel.com/routing"
 )
 
-// Generated 注册由 #[Controller]/#[RequestMapping] 注解生成的路由。
+// Generated 注册由 Controller/RequestMapping 注解扫描生成的路由。
 // 处理方法的签名需为 func(*web.Request) *web.Response。
 func Generated(route *routing.Router) {
 	route.Post("/api/user/register", (&http.UserController{}).Register)
 	route.Post("/api/user/login", (&http.UserController{}).Login)
-	route.Get("/api/user/get", (&http.UserController{}).Get)
+	route.Get("/api/user/get", (&http.UserController{}).Get).Middleware(http.Auth())
 }

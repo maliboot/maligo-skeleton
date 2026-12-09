@@ -38,11 +38,11 @@ func (c *UserController) login(r *web.Request) *web.Response {
 	return response.JSON(login)
 }
 
-// get 查当前用户：JWT 鉴权 → resp{user}。
+// get 查当前用户：由 auth 中间件注入身份 → resp{user}。
 func (c *UserController) get(r *web.Request) *web.Response {
-	id, err := BearerIdentity(r)
-	if err != nil {
-		return response.JSONError(err)
+	id, ok := IdentityFrom(r.Context())
+	if !ok {
+		return response.JSONError(maliErr.New(maliErr.CodeUserUnauthorized))
 	}
 
 	user, err := services.From(r).UserService.Me(r, id.UserID)
